@@ -329,6 +329,7 @@
       if (report.baseline) check(report.month === project.baselineMonth && !report.published,`${context}: некорректная базовая выгрузка.`);
       if (report.traffic) {
         const t = report.traffic;
+        if (t.hidden!==undefined) check(typeof t.hidden==='boolean',`${context}: неверная настройка отображения трафика.`);
         if (t.weekly!==undefined) for (const error of validateWeeklyTraffic(t.weekly,report.month)) check(false,`${context}: ${error}.`);
         check(Number.isInteger(t.visits) && t.visits >= 0,`${context}: визиты должны быть целым неотрицательным числом.`);
         check(typeof t.complete === 'boolean' && !!t.sourceKey && !!t.filterKey,`${context}: не заданы параметры трафика.`);

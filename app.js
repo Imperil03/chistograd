@@ -396,10 +396,11 @@
   function monthlyResultsHTML(report) {
     performanceReport=report?.published ? report.performance||null : null;
     performanceView=M.performanceView(performanceReport);
-    weeklyView=report?.published ? M.weeklyTrafficView(report.traffic) : null;
+    const showTraffic=report?.published && report.traffic?.hidden!==true;
+    weeklyView=showTraffic ? M.weeklyTrafficView(report.traffic) : null;
     if (!performanceView) return pendingHTML('results');
     const intro=performanceReport.intro?paragraphsHTML(performanceReport.intro).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>'):'';
-    const updated=report.month>='2026-11', traffic=weeklyView?weeklyTrafficHTML():trafficHTML();
+    const updated=report.month>='2026-11', traffic=showTraffic?(weeklyView?weeklyTrafficHTML():trafficHTML()):'';
     const metrics=updated ? traffic+performanceKpisHTML(true) : performanceKpisHTML()+performanceChartsHTML()+traffic;
     return `<div class="monthly-performance${updated?' performance-updated':''}"><div class="results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${intro}</div>${metrics}${searchConsoleHTML()}${performanceTableHTML()}</div>`;
   }
