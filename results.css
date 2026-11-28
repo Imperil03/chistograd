@@ -275,15 +275,20 @@
   font-weight:700;
 }
 .results-query-total{color:var(--muted);font-size:13px;font-weight:500}
-.performance-updated .engine-kpi-metrics{gap:18px}
-.performance-updated .engine-kpi-metric+.engine-kpi-metric{padding-left:18px}
-.performance-updated .engine-kpi-metric h4{margin-bottom:9px;font-size:16px;font-weight:600}
-.performance-updated .engine-kpi-metric .kpi-values{gap:9px;flex-wrap:wrap}
-.performance-updated .engine-kpi-metric .kpi-period{font-size:12px}
-.performance-updated .engine-kpi-metric .number{font-size:36px;color:var(--ink)}
-.performance-updated .engine-kpi-metric .number.before{font-size:25px;color:var(--muted)}
-.performance-updated .engine-kpi-metric .kpi-count{margin-top:7px;color:var(--muted);font-size:13px}
-.performance-updated .engine-kpi-metric .results-delta{margin-bottom:5px}
+.engine-scorecard{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-variant-numeric:tabular-nums}
+.engine-scorecard th,.engine-scorecard td{padding:10px 12px;text-align:right;vertical-align:middle}
+.engine-scorecard th:first-child{text-align:left;width:25%;padding-left:0}
+.engine-scorecard thead th{color:var(--muted);font-size:13px;font-weight:600;line-height:1.2}
+.engine-scorecard thead .score-before{width:22%}
+.engine-scorecard thead .score-after{width:29%;border-radius:10px 10px 0 0;color:var(--accent)}
+.engine-scorecard .score-after{background:var(--accent-soft)}
+.engine-scorecard tbody tr+tr>*{border-top:1px solid var(--line)}
+.engine-scorecard tbody tr:last-child .score-after{border-radius:0 0 10px 10px}
+.engine-scorecard tbody th{font-size:16px;font-weight:600;white-space:nowrap}
+.engine-scorecard td.score-before{color:var(--muted);font-size:25px;line-height:1.15}
+.engine-scorecard .score-after strong{display:block;font-size:34px;line-height:1.1;font-weight:700}
+.engine-scorecard .score-after span{color:var(--muted);font-size:12px;line-height:1.45}
+.engine-scorecard .score-difference{padding-right:0}
 @media(max-width:720px){
   .weekly-traffic{padding:21px 18px}
   .weekly-chart .weekly-chart-desktop{display:none}
@@ -299,9 +304,10 @@
   .weekly-readout{gap:8px}
   .weekly-readout select{font-size:16px}
   .performance-updated .engine-kpi-card{padding:20px 18px}
-  .performance-updated .engine-kpi-metrics{gap:12px}
-  .performance-updated .engine-kpi-metric+.engine-kpi-metric{padding-left:12px}
-  .performance-updated .engine-kpi-metric .kpi-values{gap:6px}
-  .performance-updated .engine-kpi-metric .number{font-size:26px}
-  .performance-updated .engine-kpi-metric .number.before{font-size:20px}
+  .engine-scorecard th,.engine-scorecard td{padding:9px 6px}
+  .engine-scorecard thead th{font-size:11px}
+  .engine-scorecard tbody th{font-size:14px}
+  .engine-scorecard td.score-before{font-size:21px}
+  .engine-scorecard .score-after strong{font-size:27px}
+  .engine-scorecard .score-after span{font-size:11px}
 }

@@ -2,7 +2,7 @@
   'use strict';
   const M = window.ReportModel, data = window.REPORT_DATA;
   if (!M || !data) {
-    document.getElementById('panel-plan').innerHTML = '<p class="notice">Не удалось загрузить отчёт. Обновите страницу. Если ошибка повторится, запросите новую ссылку на отчёт.</p>';
+    document.getElementById('panel-results').innerHTML = '<p class="notice">Не удалось загрузить отчёт. Обновите страницу. Если ошибка повторится, запросите новую ссылку на отчёт.</p>';
     return;
   }
   const $ = id => document.getElementById(id);
@@ -24,15 +24,15 @@
     up:'<path d="M12 20V4m-6 6 6-6 6 6"/>', down:'<path d="M12 4v16m-6-6 6 6 6-6"/>',
     zoom:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.5 14.5 20 20M8 10.5h5m-2.5-2.5v5"/>'
   }[name] || ''}</svg>`;
-  const tabs = ['plan','baseline','results','works'];
+  const tabs = ['results','works','plan','baseline'];
   const baselineReport = data.reports.find(report => report.kind === 'initial' && report.rankings?.after) || data.reports.find(report => report.published && report.rankings?.after);
   const months = data.plan.months.map(stage => stage.month);
   const taskIndex = new Map(M.planTaskEntries(data).map(entry=>[entry.task.id,entry]));
   if (data.plan.table) for (const group of data.plan.table.groups) for (const row of group.rows) {
     taskIndex.set(row.id,{task:{id:row.id,title:row.title,summary:row.purpose,why:row.purpose},matrixRow:row,overview:true});
   }
-  const state = {month:M.defaultMonth(data),tab:'plan',detail:null,filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',competitor:''};
-  const performanceState = {filters:{search:'',direction:'',trend:'all',cohort:'all'},limit:25,engine:'yandex'};
+  const state = {month:M.defaultMonth(data),tab:'results',detail:null,filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',competitor:''};
+  const performanceState = {filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex'};
   let gscSelectedDay=null;
   let weeklyView=null, selectedTrafficWeek=null;
   let performanceView = null, performanceReport = null;
@@ -53,8 +53,8 @@
     return `Опубликовано ${number(work.completedCount)}${total===undefined?'':' из '+number(total)} ${task?.unit||'страниц'}.`;
   }
   function readRoute() {
-    const url = new URL(location.href), month = url.searchParams.get('month'), tab = url.hash.slice(1);
-    return {month:months.includes(month) ? month : M.defaultMonth(data),tab:tabs.includes(tab) ? tab : 'plan',detail:url.searchParams.get('task')};
+    const url = new URL(location.href), month = url.searchParams.get('month'), tab = url.hash.slice(1), detail=url.searchParams.get('task');
+    return {month:months.includes(month) ? month : M.defaultMonth(data),tab:tabs.includes(tab) ? tab : (detail?'plan':tabs[0]),detail};
   }
   function routeURL() {
     const url = new URL(location.href);
@@ -197,7 +197,7 @@
     $('show-more').hidden=state.limit >= filtered.length;
   }
   function resetPerformanceFilters() {
-    performanceState.filters={search:'',direction:'',trend:'all',cohort:'all'};
+    performanceState.filters={search:'',direction:'',trend:'all'};
     performanceState.limit=25;
     gscSelectedDay=null;
     selectedTrafficWeek=null;
@@ -205,23 +205,32 @@
   function performanceKpisHTML(compact=false) {
     return `<div class="engine-kpi-grid">${['yandex','google'].map(engine => {
       const stats=performanceView.stats[engine];
+      const name=engine==='yandex'?'Яндекс':'Google';
+      if (compact) return engineScorecardHTML(engine,name,stats);
       const metrics=[10,3].map(top => {
         const pair=stats['top'+top], trend=pair.before===null || pair.before===pair.after ? 'neutral' : pair.after>pair.before ? 'positive' : 'negative';
         if (!stats.total) return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><p class="no-metric">Нет данных</p></div>`;
-        if (compact) {
-          const date=(side)=>dateLabel(snapshotDate(performanceView[side],engine));
-          const delta=pair.before===null?null:pair.after-pair.before;
-          return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="kpi-values">
-            ${pair.before===null?'':`<div><span class="kpi-period">${date('before')}</span><span class="number before">${number(pair.before)}</span></div>${icon('arrow','kpi-arrow')}`}
-            <div><span class="kpi-period">${date('after')}</span><span class="number">${number(pair.after)}</span></div>
-            ${delta===null?'':`<span class="results-delta ${trend}">${changeLabel(delta)}</span>`}
-            </div><p class="kpi-count">${number(pair.after/stats.total*100)}% запросов</p></div>`;
-        }
         return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="kpi-values">${pair.before===null ? '' : `<div><span class="kpi-period">Было</span><span class="number before">${number(pair.before)}</span></div>${icon('arrow','kpi-arrow')}`}<div><span class="kpi-period">Стало</span><span class="number ${trend}">${number(pair.after)}</span></div></div><p class="kpi-count">из ${number(stats.total)} запросов · ${number(pair.after/stats.total*100)}%</p></div>`;
       }).join('');
-      const total=compact&&stats.total?`<span class="results-query-total">${number(stats.total)} ${({one:'запрос',few:'запроса',many:'запросов'})[plural.select(stats.total)] || 'запроса'}</span>`:'';
-      return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="performance-kpi-${engine}"><h3 class="searcher-name" id="performance-kpi-${engine}">${engine==='yandex'?'Яндекс':'Google'}${total}</h3><div class="engine-kpi-metrics">${metrics}</div></section>`;
+      return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="performance-kpi-${engine}"><h3 class="searcher-name" id="performance-kpi-${engine}">${name}</h3><div class="engine-kpi-metrics">${metrics}</div></section>`;
     }).join('')}</div>`;
+  }
+  function engineScorecardHTML(engine,name,stats) {
+    const total=stats.total?`<span class="results-query-total">${number(stats.total)} ${({one:'запрос',few:'запроса',many:'запросов'})[plural.select(stats.total)] || 'запроса'}</span>`:'';
+    const dates=['before','after'].map(side=>{
+      const date=snapshotDate(performanceView[side],engine);
+      return `<th scope="col" class="score-${side}"><time datetime="${esc(date)}">${dateLabel(date)}</time></th>`;
+    }).join('');
+    const rows=[10,3].map(top=>{
+      const pair=stats['top'+top], delta=pair.before===null?null:pair.after-pair.before;
+      const difference=delta===null?'—':`<span class="results-delta ${delta>0?'positive':delta<0?'negative':'neutral'}">${changeLabel(delta)}</span>`;
+      return `<tr><th scope="row">Топ-${top}</th><td class="score-before">${pair.before===null?'—':number(pair.before)}</td>
+      <td class="score-after"><strong>${number(pair.after)}</strong><span>${number(pair.after/stats.total*100)}%</span></td><td class="score-difference">${difference}</td></tr>`;
+    }).join('');
+    const table=stats.total?`<table class="engine-scorecard"><caption class="sr-only">Число запросов в топе</caption>
+      <thead><tr><th scope="col"><span class="sr-only">Группа запросов</span></th>${dates}<th scope="col" class="score-difference">Разница</th></tr></thead>
+      <tbody>${rows}</tbody></table>`:'<p class="no-metric">Нет данных</p>';
+    return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="performance-kpi-${engine}"><h3 class="searcher-name" id="performance-kpi-${engine}">${name}${total}</h3>${table}</section>`;
   }
   function performanceChartsHTML() {
     const max=Math.max(1,...Object.values(performanceView.stats).flatMap(stats => [stats.top3.before,stats.top3.after,stats.top10.before,stats.top10.after].filter(value => value!==null)));
@@ -240,18 +249,18 @@
   }
   function performanceTableHTML() {
     const rows=performanceView.rows, directions=[...new Set(rows.map(row=>row.direction).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
-    const cohorts=performanceReport.cohorts||[];
     const positionsExport=performanceReport.positionsExport, exportURL=M.safeHref(positionsExport?.url);
     const exportLink=exportURL?`<a class="performance-download" href="${esc(exportURL)}" download>${esc(positionsExport.label)}${icon('external')}</a>`:'';
     const headings=['yandex','google'].map(engine => ['before','after'].map(side => {
-      const date=snapshotDate(performanceView[side],engine);
-      return `<th id="performance-rank-${engine}-${side}" scope="col" class="engine-${engine} period-${side}"><time datetime="${esc(date)}" title="${esc(date)}">${dateLabel(date)}</time><span class="performance-rank-share"><span aria-hidden="true">1–10</span><span id="performance-share-${engine}-${side}"></span></span></th>`;
+      const snapshot=performanceView[side], date=snapshotDate(snapshot,engine);
+      const description=side==='after' && snapshot.sourceLabel ? `${date} · ${snapshot.sourceLabel}` : date;
+      return `<th id="performance-rank-${engine}-${side}" scope="col" class="engine-${engine} period-${side}"><time datetime="${esc(date)}" title="${esc(description)}">${dateLabel(date)}</time><span class="performance-rank-share"><span aria-hidden="true">1–10</span><span id="performance-share-${engine}-${side}"></span></span></th>`;
     }).join('')).join('');
-    return `<section class="queries-card surface performance-queries"><div class="section-heading"><h2>Позиции запросов</h2>${exportLink}</div><div class="table-filters"><div class="filter-field search"><label for="performance-search">Найти запрос</label><input id="performance-search" type="search" placeholder="Например, уборка квартиры" value="${esc(performanceState.filters.search)}"></div>${cohorts.length?`<div class="filter-field cohort"><label for="performance-cohort">Выборка запросов</label><div class="select-wrap"><select id="performance-cohort"><option value="all">Все запросы</option>${cohorts.map(cohort=>`<option value="${esc(cohort.id)}" ${performanceState.filters.cohort===cohort.id?'selected':''}>${esc(cohort.label)}</option>`).join('')}</select>${icon('chevron')}</div></div>`:''}<div class="filter-field direction"><label for="performance-direction">Направление</label><div class="select-wrap"><select id="performance-direction"><option value="">Все направления</option>${directions.map(direction=>`<option value="${esc(direction)}" ${performanceState.filters.direction===direction?'selected':''}>${esc(direction)}</option>`).join('')}</select>${icon('chevron')}</div></div><div class="filter-field trend"><label for="performance-trend">Динамика</label><div class="select-wrap"><select id="performance-trend">${[['all','Все изменения'],['up','Рост'],['down','Снижение'],['same','Без изменений']].map(([value,label])=>`<option value="${value}" ${performanceState.filters.trend===value?'selected':''}>${label}</option>`).join('')}</select>${icon('chevron')}</div></div></div><div class="performance-rank-legend" aria-label="Обозначения текущих позиций"><span><i class="rank-top3" aria-hidden="true"></i>Топ-3</span><span><i class="rank-top10" aria-hidden="true"></i>4–10</span><span><i class="rank-top30" aria-hidden="true"></i>11–30</span><span><i class="rank-other" aria-hidden="true"></i>31–50</span></div><div class="mobile-engine" role="group" aria-label="Поисковик в таблице результатов"><button type="button" data-performance-engine="yandex" aria-pressed="${performanceState.engine==='yandex'}">Яндекс</button><button type="button" data-performance-engine="google" aria-pressed="${performanceState.engine==='google'}">Google</button></div><div class="table-scroll performance-table-scroll" id="performance-positions" data-engine="${performanceState.engine}" role="region" tabindex="0" aria-label="Позиции запросов: было и стало"><table class="positions-table performance-positions-table"><caption class="sr-only">Позиции запросов по датам замеров в заголовках столбцов</caption><colgroup><col class="query-col">${['yandex','google'].map(engine=>`<col class="rank-col engine-${engine}"><col class="rank-col engine-${engine}">`).join('')}</colgroup><thead><tr><th rowspan="2" scope="col" class="query-heading">Запрос</th><th id="performance-engine-yandex" colspan="2" scope="colgroup" class="engine-yandex engine-title">Яндекс</th><th id="performance-engine-google" colspan="2" scope="colgroup" class="engine-google engine-title">Google</th></tr><tr>${headings}</tr></thead><tbody id="performance-rows"></tbody></table></div><p id="performance-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или фильтры.</p><div class="table-footer"><span id="performance-count" role="status" aria-live="polite"></span><button type="button" class="button-secondary" id="performance-more">Показать ещё 25</button></div></section>`;
+    return `<section class="queries-card surface performance-queries"><div class="section-heading"><h2>Позиции запросов</h2>${exportLink}</div><div class="table-filters"><div class="filter-field search"><label for="performance-search">Найти запрос</label><input id="performance-search" type="search" placeholder="Например, уборка квартиры" value="${esc(performanceState.filters.search)}"></div><div class="filter-field direction"><label for="performance-direction">Направление</label><div class="select-wrap"><select id="performance-direction"><option value="">Все направления</option>${directions.map(direction=>`<option value="${esc(direction)}" ${performanceState.filters.direction===direction?'selected':''}>${esc(direction)}</option>`).join('')}</select>${icon('chevron')}</div></div><div class="filter-field trend"><label for="performance-trend">Динамика</label><div class="select-wrap"><select id="performance-trend">${[['all','Все изменения'],['up','Рост'],['down','Снижение'],['same','Без изменений']].map(([value,label])=>`<option value="${value}" ${performanceState.filters.trend===value?'selected':''}>${label}</option>`).join('')}</select>${icon('chevron')}</div></div></div><div class="performance-rank-legend" aria-label="Обозначения текущих позиций"><span><i class="rank-top3" aria-hidden="true"></i>Топ-3</span><span><i class="rank-top10" aria-hidden="true"></i>4–10</span><span><i class="rank-top30" aria-hidden="true"></i>11–30</span><span><i class="rank-other" aria-hidden="true"></i>31–50</span></div><div class="mobile-engine" role="group" aria-label="Поисковик в таблице результатов"><button type="button" data-performance-engine="yandex" aria-pressed="${performanceState.engine==='yandex'}">Яндекс</button><button type="button" data-performance-engine="google" aria-pressed="${performanceState.engine==='google'}">Google</button></div><div class="table-scroll performance-table-scroll" id="performance-positions" data-engine="${performanceState.engine}" role="region" tabindex="0" aria-label="Позиции запросов: было и стало"><table class="positions-table performance-positions-table"><caption class="sr-only">Позиции запросов по датам замеров в заголовках столбцов</caption><colgroup><col class="query-col">${['yandex','google'].map(engine=>`<col class="rank-col engine-${engine}"><col class="rank-col engine-${engine}">`).join('')}</colgroup><thead><tr><th rowspan="2" scope="col" class="query-heading">Запрос</th><th id="performance-engine-yandex" colspan="2" scope="colgroup" class="engine-yandex engine-title">Яндекс</th><th id="performance-engine-google" colspan="2" scope="colgroup" class="engine-google engine-title">Google</th></tr><tr>${headings}</tr></thead><tbody id="performance-rows"></tbody></table></div><p id="performance-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или фильтры.</p><div class="table-footer"><span id="performance-count" role="status" aria-live="polite"></span><button type="button" class="button-secondary" id="performance-more">Показать ещё 25</button></div></section>`;
   }
   function renderPerformanceRows() {
     if (!performanceView || !$('performance-rows')) return;
-    const filtered=M.filterPerformanceRows(performanceView.rows,performanceState.filters,performanceReport.cohorts), visible=filtered.slice(0,performanceState.limit);
+    const filtered=M.filterRows(performanceView.rows,performanceState.filters), visible=filtered.slice(0,performanceState.limit);
     for (const engine of ['yandex','google']) for (const side of ['before','after']) {
       const share=M.performanceTopShare(filtered,engine,side), element=$(`performance-share-${engine}-${side}`);
       element.textContent=share.percent===null?'—':`${number(share.percent)}%`;
@@ -358,11 +367,11 @@
         ${before?`<div class="weekly-total weekly-before"><span>${esc(periodLabel(before))}</span><strong>${number(before.visits)}</strong></div>${icon('arrow','weekly-arrow')}`:''}
         <div class="weekly-total"><span>${esc(periodLabel(period))}</span><strong>${number(visits)}</strong></div>${change}
       </div>${prediction}</div>
-      <figure class="weekly-figure">
+      ${traffic.showChart===false?'':`<figure class="weekly-figure">
         <figcaption class="weekly-figure-header"><strong>Визиты из поиска по неделям</strong><span class="weekly-legend" aria-label="Линии графика"><span><i aria-hidden="true"></i>Факт</span>${forecast.length?'<span class="weekly-key-forecast"><i aria-hidden="true"></i>Прогноз</span>':''}</span></figcaption>
         <div class="weekly-chart">${weeklyPlot(points,1100)}${weeklyPlot(points,340)}</div>
         <div class="weekly-readout"><p id="weekly-traffic-detail" role="status" aria-live="polite">${esc(trafficWeekLabel(points[selectedTrafficWeek]))}</p><select id="weekly-traffic-select" aria-label="Неделя на графике трафика">${points.map((week,index)=>`<option value="${index}"${index===selectedTrafficWeek?' selected':''}>${esc(periodLabel(week))}</option>`).join('')}</select></div>
-      </figure>
+      </figure>`}
     </section>`;
   }
   function selectTrafficWeek(index) {
@@ -592,7 +601,7 @@
   document.addEventListener('change',event=>{
     if (event.target.id==='gsc-day-select') {selectGscDay(Number(event.target.value));return;}
     if (event.target.id==='weekly-traffic-select') {selectTrafficWeek(Number(event.target.value));return;}
-    const performanceFilter={'performance-direction':'direction','performance-trend':'trend','performance-cohort':'cohort'}[event.target.id];
+    const performanceFilter={'performance-direction':'direction','performance-trend':'trend'}[event.target.id];
     if(performanceFilter){performanceState.filters[performanceFilter]=event.target.value;performanceState.limit=25;renderPerformanceRows();return;}
     if(event.target.id === 'direction-filter') state.filters.direction=event.target.value;
     else if(event.target.id === 'trend-filter') state.filters.trend=event.target.value;

@@ -69,6 +69,7 @@
     const {period,before,weeks,forecast=[]}=weekly;
     const start=calendarDay(period?.start), end=calendarDay(period?.end);
     const errors=[];
+    if (weekly.showChart!==undefined && typeof weekly.showChart!=='boolean') errors.push('неверная настройка отображения графика трафика');
     if (!(start<=end) || period.start.slice(0,7)!==month || period.end.slice(0,7)!==month) errors.push('неверный период фактических визитов');
     if (before && (!visitCount(before.visits) || calendarDay(before.end)-calendarDay(before.start)!==end-start || calendarDay(before.end)>=start)) errors.push('сравнение трафика должно охватывать столько же календарных дней');
     if (!Array.isArray(weeks) || !weeks.length) return [...errors,'нет недельных срезов'];
