@@ -57,6 +57,44 @@
       return {month:key, visits:same && t.complete ? t.visits : null};
     });
   }
+  const oneDay = 86400000;
+  function calendarDay(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return NaN;
+    const time=Date.parse(value+'T00:00:00Z');
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0,10)===value ? time/oneDay : NaN;
+  }
+  const visitCount = value => Number.isSafeInteger(value) && value>=0;
+  function validateWeeklyTraffic(weekly, month) {
+    if (!object(weekly)) return ['не заполнены данные недельного трафика'];
+    const {period,before,weeks,forecast=[]}=weekly;
+    const start=calendarDay(period?.start), end=calendarDay(period?.end);
+    const errors=[];
+    if (!(start<=end) || period.start.slice(0,7)!==month || period.end.slice(0,7)!==month) errors.push('неверный период фактических визитов');
+    if (before && (!visitCount(before.visits) || calendarDay(before.end)-calendarDay(before.start)!==end-start || calendarDay(before.end)>=start)) errors.push('сравнение трафика должно охватывать столько же календарных дней');
+    if (!Array.isArray(weeks) || !weeks.length) return [...errors,'нет недельных срезов'];
+    if (!weeks.every((week,index)=>object(week) && visitCount(week.visits) &&
+      calendarDay(week.end)-calendarDay(week.start)===6 && (!index || calendarDay(week.start)===calendarDay(weeks[index-1]?.end)+1))) errors.push('недели должны идти подряд по семь дней');
+    if (!Array.isArray(forecast) || forecast.length>6 || !forecast.every((day,index)=>object(day) && visitCount(day.visits) && calendarDay(day.date)===end+index+1 && day.date.slice(0,7)===month)) {
+      errors.push('прогноз должен продолжать факт без пропусков');
+    } else if (calendarDay(weeks.at(-1)?.end)!==end+forecast.length) {
+      errors.push('последний недельный срез не совпадает с окончанием ряда');
+    }
+    return errors;
+  }
+  function weeklyTrafficView(traffic) {
+    const weekly=traffic?.weekly;
+    if (!weekly?.weeks?.length) return null;
+    const forecast=weekly.forecast || [];
+    const estimate=forecast.reduce((sum,item)=>sum+item.visits,0);
+    const visits=traffic.visits;
+    return {
+      ...weekly, forecast, visits, sourceLabel:traffic.sourceLabel,
+      difference:weekly.before ? visits-weekly.before.visits : null,
+      percent:weekly.before?.visits ? (visits-weekly.before.visits)/weekly.before.visits*100 : null,
+      monthEstimate:forecast.length ? visits+estimate : null,
+      points:weekly.weeks.map((week,index)=>({...week,estimate:index===weekly.weeks.length-1 && forecast.length ? week.visits+estimate : null})),
+    };
+  }
   function rankChange(before, after, comparable = true, isNew = false) {
     if (!comparable || after === undefined) return {kind:'no_data', amount:null};
     if (isNew || before === undefined) return {kind:'new', amount:null};
@@ -127,9 +165,12 @@
     });
   }
   function performanceView(performance) {
-    const before=performance?.rankings?.before, after=performance?.rankings?.after;
+    const rankings=performance?.rankings, before=rankings?.before, after=rankings?.after;
     if (!before || !after || before.region!==after.region || before.device!==after.device || before.depth!==after.depth) return null;
-    return rankingsView(performance.rankings);
+    if (!rankings.includeNewQueries) return rankingsView(rankings);
+    const previousIds=new Set(before.rows.map(row=>row.id));
+    const added=after.rows.filter(row=>!previousIds.has(row.id)).map(row=>({...row,yandex:null,google:null}));
+    return rankingsView({...rankings,before:{...before,rows:[...before.rows,...added]}});
   }
   function filterPerformanceRows(rows, filters={}, cohorts=[]) {
     const selected=filters.cohort && filters.cohort!=='all' ? cohorts.find(cohort=>cohort.id===filters.cohort) : null;
@@ -287,6 +328,7 @@
       if (report.baseline) check(report.month === project.baselineMonth && !report.published,`${context}: некорректная базовая выгрузка.`);
       if (report.traffic) {
         const t = report.traffic;
+        if (t.weekly!==undefined) for (const error of validateWeeklyTraffic(t.weekly,report.month)) check(false,`${context}: ${error}.`);
         check(Number.isInteger(t.visits) && t.visits >= 0,`${context}: визиты должны быть целым неотрицательным числом.`);
         check(typeof t.complete === 'boolean' && !!t.sourceKey && !!t.filterKey,`${context}: не заданы параметры трафика.`);
       }
@@ -356,7 +398,10 @@
           const before=rankings.before, after=rankings.after, byId=new Map((before.rows||[]).map(row=>[row.id,row.query]));
           check(before.date<after.date,`${context}: текущий замер результатов должен быть позже исходного.`);
           check(['region','device','depth'].every(key=>before[key]===after[key]),`${context}: параметры замеров результатов должны совпадать.`);
-          check((before.rows||[]).length===(after.rows||[]).length && (after.rows||[]).every(row=>byId.get(row.id)===row.query),`${context}: набор запросов результатов изменился.`);
+          check(rankings.includeNewQueries===undefined || typeof rankings.includeNewQueries==='boolean',`${context}: неверное правило сравнения запросов.`);
+          const latestIds=new Set((after.rows||[]).map(row=>row.id));
+          const namesMatch=(after.rows||[]).every(row=>(rankings.includeNewQueries && !byId.has(row.id)) || byId.get(row.id)===row.query);
+          check(namesMatch && (rankings.includeNewQueries ? [...byId.keys()].every(id=>latestIds.has(id)) : byId.size===latestIds.size),`${context}: набор запросов результатов изменился.`);
         }
         if (performance.cohorts!==undefined) check(Array.isArray(performance.cohorts),`${context}: выборки результатов должны быть массивом.`);
         const knownIds=new Set((rankings?.after?.rows||[]).map(row=>row.id)),cohortIds=new Set();
@@ -413,6 +458,6 @@
     for (const month of monthRange(project.periodStart,project.periodEnd)) check(months.has(month),`Отсутствует файл месяца ${month}.`);
     return errors;
   }
-  return {MONTHS,STATUS,monthLabel,previousMonth,monthRange,safeHref,defaultMonth,getReport,trafficComparison,trafficHistory,
+  return {MONTHS,STATUS,monthLabel,previousMonth,monthRange,safeHref,defaultMonth,getReport,trafficComparison,trafficHistory,weeklyTrafficView,
     rankChange,rankingsView,rankingSites,filterRows,performanceView,filterPerformanceRows,performanceTopShare,validateSearchConsole,searchConsoleView,taskProgress,stageStatus,incomingTasks,tableTaskId,planTaskEntries,validateData};
 });

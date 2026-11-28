@@ -192,3 +192,116 @@
   .gsc-month-long{display:none}.gsc-month-short{display:inline}
 }
 @media(prefers-reduced-motion:reduce){.gsc-point-dot{transition:none}}
+
+.performance-updated .results-heading{padding-bottom:24px}
+.performance-updated .results-heading p{font-size:16px;line-height:1.7}
+.weekly-traffic{padding:28px 32px 24px;margin-bottom:20px;min-width:0}
+.weekly-heading,.weekly-figure-header,.weekly-readout{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px 20px;
+  flex-wrap:wrap;
+}
+.weekly-heading h3{font-size:23px;line-height:1.35;font-weight:700}
+.weekly-heading>span{color:var(--muted);font-size:13px}
+.weekly-summary{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px 28px;
+  flex-wrap:wrap;
+  margin-top:20px;
+}
+.weekly-actuals{display:flex;align-items:flex-end;gap:12px 18px;flex-wrap:wrap}
+.weekly-total,.weekly-month-forecast{display:grid;gap:2px}
+.weekly-total>span,.weekly-month-forecast>span{font-size:13px;line-height:1.55;color:var(--muted)}
+.weekly-total strong,.weekly-month-forecast strong{font-size:39px;line-height:1.16;letter-spacing:-.035em}
+.weekly-before strong{color:var(--muted);font-size:30px;font-weight:500}
+.weekly-arrow{width:19px;height:19px;margin-bottom:10px;color:var(--muted)}
+.weekly-difference{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:13px;color:var(--muted)}
+.results-delta{display:inline-block;padding:3px 7px;border-radius:6px;font-size:13px;font-weight:700;line-height:1.5;white-space:nowrap}
+.results-delta.positive{background:var(--positive-soft);color:var(--positive)}
+.results-delta.negative{background:var(--negative-soft);color:var(--negative)}
+.results-delta.neutral{background:var(--page);color:var(--muted)}
+.weekly-month-forecast{
+  border-left:1px solid var(--line);
+  padding-left:24px;
+  padding-right:12px;
+  min-width:175px;
+}
+.weekly-month-forecast strong{font-size:29px;color:var(--accent)}
+.weekly-figure{margin:22px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.weekly-figure-header>strong{font-size:14px;line-height:1.5}
+.weekly-legend{display:flex;gap:16px;font-size:12px;color:var(--muted)}
+.weekly-legend span{display:flex;align-items:center;gap:6px}
+.weekly-legend i{display:inline-block;width:16px;border-top:2px solid var(--positive)}
+.weekly-legend .weekly-key-forecast i{border-color:var(--accent);border-top-style:dashed}
+.weekly-chart{margin:8px -2px 0}
+.weekly-chart svg{display:block;width:100%;height:auto;overflow:visible;stroke-width:0}
+.weekly-chart .weekly-chart-mobile{display:none}
+.weekly-grid{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.weekly-axis{font-size:12px;fill:var(--muted);stroke:none}
+.weekly-area{fill:var(--positive);fill-opacity:.08;stroke:none}
+.weekly-line{fill:none;stroke:var(--positive);stroke-width:2;vector-effect:non-scaling-stroke}
+.weekly-forecast-line{stroke:var(--accent);stroke-dasharray:6 4}
+.weekly-point{color:var(--positive);cursor:pointer}
+.weekly-projection{color:var(--accent)}
+.weekly-dot{fill:currentColor;stroke:var(--surface);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.weekly-hit{fill:transparent;stroke:none}
+.weekly-point:focus-visible .weekly-hit,.weekly-point.is-active .weekly-hit{fill:currentColor;fill-opacity:.13}
+.weekly-point-value{display:none;fill:currentColor;stroke:none;font-weight:700;font-size:12px}
+.weekly-point.is-active .weekly-point-value{display:block}
+.weekly-readout p{font-size:13px;line-height:1.55;color:var(--muted)}
+.weekly-readout select{
+  max-width:100%;
+  min-height:44px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:6px 10px;
+  background:var(--surface);
+  font-size:13px;
+}
+.performance-updated .engine-kpi-grid{gap:18px;margin-bottom:20px}
+.performance-updated .engine-kpi-card{padding:23px 26px}
+.performance-updated .engine-kpi-card .searcher-name{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:8px 16px;
+  flex-wrap:wrap;
+  margin-bottom:18px;
+  font-size:22px;
+  font-weight:700;
+}
+.results-query-total{color:var(--muted);font-size:13px;font-weight:500}
+.performance-updated .engine-kpi-metrics{gap:18px}
+.performance-updated .engine-kpi-metric+.engine-kpi-metric{padding-left:18px}
+.performance-updated .engine-kpi-metric h4{margin-bottom:9px;font-size:16px;font-weight:600}
+.performance-updated .engine-kpi-metric .kpi-values{gap:9px;flex-wrap:wrap}
+.performance-updated .engine-kpi-metric .kpi-period{font-size:12px}
+.performance-updated .engine-kpi-metric .number{font-size:36px;color:var(--ink)}
+.performance-updated .engine-kpi-metric .number.before{font-size:25px;color:var(--muted)}
+.performance-updated .engine-kpi-metric .kpi-count{margin-top:7px;color:var(--muted);font-size:13px}
+.performance-updated .engine-kpi-metric .results-delta{margin-bottom:5px}
+@media(max-width:720px){
+  .weekly-traffic{padding:21px 18px}
+  .weekly-chart .weekly-chart-desktop{display:none}
+  .weekly-chart .weekly-chart-mobile{display:block}
+  .weekly-axis,.weekly-point-value{font-size:13px}
+  .weekly-total strong{font-size:32px}
+  .weekly-before strong{font-size:25px}
+  .weekly-summary{gap:12px}
+  .weekly-actuals{gap:8px 12px}
+  .weekly-difference{margin-bottom:2px}
+  .weekly-month-forecast{border-left:0;padding-left:0}
+  .weekly-month-forecast strong{font-size:25px}
+  .weekly-readout{gap:8px}
+  .weekly-readout select{font-size:16px}
+  .performance-updated .engine-kpi-card{padding:20px 18px}
+  .performance-updated .engine-kpi-metrics{gap:12px}
+  .performance-updated .engine-kpi-metric+.engine-kpi-metric{padding-left:12px}
+  .performance-updated .engine-kpi-metric .kpi-values{gap:6px}
+  .performance-updated .engine-kpi-metric .number{font-size:26px}
+  .performance-updated .engine-kpi-metric .number.before{font-size:20px}
+}
