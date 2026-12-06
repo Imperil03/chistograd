@@ -7,7 +7,11 @@
   }
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const paragraphsHTML = value => String(value ?? '').split(/\r?\n\s*\r?\n/).filter(p=>p.trim()).map(p=>`<p>${esc(p)}</p>`).join('');
+  const paragraphsHTML = (value, followedByList=false) => String(value ?? '').split(/\r?\n\s*\r?\n/).filter(p=>p.trim()).map((paragraph,i,paragraphs)=>{
+    const text=esc(paragraph);
+    const listLead=followedByList && i===paragraphs.length-1 && paragraph.trimEnd().endsWith(':');
+    return `<p>${listLead ? `<strong>${text}</strong>` : text}</p>`;
+  }).join('');
   const number = value => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(value);
   const dateLabel = value => value ? new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit'}).format(new Date(value + 'T12:00:00Z')) : '—';
   const periodFormatter = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
@@ -45,7 +49,10 @@
   const statusHTML = status => `<span class="status ${status}">${M.STATUS[status]}</span>`;
   const linkHTML = (item, cls='') => {
     const url = M.safeHref(item.url);
-    return url ? `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(item.label || item.url)}${icon('external')}</a>` : `<span>${esc(item.label || 'Ссылка недоступна')}</span>`;
+    if (!url) return `<span>${esc(item.label || 'Ссылка недоступна')}</span>`;
+    const download = url.startsWith('evidence/') && /\.docx$/i.test(url);
+    const action = download ? 'download' : 'target="_blank" rel="noopener noreferrer"';
+    return `<a class="${cls}" href="${esc(url)}" ${action}>${esc(item.label || item.url)}${download ? '' : icon('external')}</a>`;
   };
   function workCountText(work) {
     if (work.completedCount===undefined) return null;
@@ -464,22 +471,26 @@
       </figure>`).join('')}</div>` : '';
     return gallery+(links.length ? `<ul class="detail-links">${links.map(item=>`<li>${linkHTML(item)}</li>`).join('')}</ul>` : '');
   }
+  function evidenceTable({columns,rows}, label) {
+    return `<div class="table-scroll" role="region" aria-label="${esc(label)}" tabindex="0"><table class="evidence-table"><thead><tr>${columns.map(cell=>`<th scope="col">${esc(cell)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${columns.map((_,i)=>`<td>${esc(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
   function evidenceHTML(item, showImages) {
     let body='';
     if (item.type === 'link') return resourcesHTML([item],showImages);
     if (item.type === 'comparison') body=`<div class="comparison-grid"><div><h4>Было</h4><p>${esc(item.before)}</p></div><div><h4>Стало</h4><p>${esc(item.after)}</p></div></div>`;
-    if (item.type === 'table') body=`<div class="table-scroll" role="region" aria-label="${esc(item.label)}" tabindex="0"><table class="evidence-table"><thead><tr>${item.columns.map(cell=>`<th scope="col">${esc(cell)}</th>`).join('')}</tr></thead><tbody>${item.rows.map(row=>`<tr>${item.columns.map((_,i)=>`<td>${esc(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    if (item.type === 'table') body=evidenceTable(item,item.label);
     return `<details class="evidence-block"><summary>${esc(item.label)}</summary><div class="evidence-content">${body}</div></details>`;
   }
   function actualHTML(work, reportOnly=false) {
     if (!work || work.status === 'planned') return '';
     const result=paragraphsHTML(work.result)+(work.resultBullets?.length ? `<ul class="result-bullets">${work.resultBullets.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>` : '');
     const heading=reportOnly ? (work.taskIds ? 'Что изменили' : 'Что сделали') : 'Фактическое выполнение';
-    let content=`<section class="actual-result"><h3>${heading}</h3>${reportOnly ? '' : `<p>${statusHTML(work.status)} · ${M.monthLabel(work.reportMonth)}</p>${workCountText(work)?`<p>${esc(workCountText(work))}</p>`:''}`}${result}${!reportOnly && work.reason ? `<p>${esc(work.reason)}</p>` : ''}${!reportOnly && work.scheduledMonth ? `<p>Следующий срок: ${M.monthLabel(work.scheduledMonth)}.</p>` : ''}`;
+    let content=`<section class="actual-result">${!reportOnly || result ? `<h3>${heading}</h3>` : ''}${reportOnly ? '' : `<p>${statusHTML(work.status)} · ${M.monthLabel(work.reportMonth)}</p>${workCountText(work)?`<p>${esc(workCountText(work))}</p>`:''}`}${result}${!reportOnly && work.reason ? `<p>${esc(work.reason)}</p>` : ''}${!reportOnly && work.scheduledMonth ? `<p>Следующий срок: ${M.monthLabel(work.scheduledMonth)}.</p>` : ''}`;
     for (const item of work.sections || []) {
       const bullets=item.bullets?.length ? `<ul>${item.bullets.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>` : '';
       const code=typeof item.code==='string' && item.code.trim() ? `<pre class="detail-code"><code>${esc(item.code)}</code></pre>` : '';
-      const body=paragraphsHTML(item.text)+bullets+code+resourcesHTML(item.links || [],reportOnly,item.fullImages===true);
+      const table=item.table ? evidenceTable(item.table,item.title) : '';
+      const body=paragraphsHTML(item.text,Boolean(bullets))+bullets+table+paragraphsHTML(item.afterText)+code+resourcesHTML(item.links || [],reportOnly,item.fullImages===true);
       content+=item.collapsible ? `<details class="evidence-block detail-section"><summary>${esc(item.title)}</summary><div class="evidence-content">${body}</div></details>` : section(item.title,body,true);
     }
     content+=(work.evidence || []).map(item=>evidenceHTML(item,reportOnly)).join('');

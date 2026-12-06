@@ -32,6 +32,7 @@
 
 .drawer-body>.actual-result:first-child{padding-top:0;margin-top:0;border-top:0}.actual-result>p+p{margin-top:12px}.actual-result>.detail-section{margin-top:36px}.actual-result>.detail-links{margin:12px 0 0;font-size:var(--body-size);line-height:1.85}
 .works-table td[data-label]>p+p,.detail-section>p+p{margin-top:12px}
+.detail-section>p+ul:not(.detail-links),.detail-section>ul:not(.detail-links)+p,.detail-section>.table-scroll+p{margin-top:12px}
 .actual-result>.result-bullets{padding-left:24px;margin:18px 0 0;font-size:var(--body-size);line-height:1.8;color:var(--muted)}.result-bullets li+li{margin-top:14px}.result-bullets li::marker{color:var(--accent)}
 
 /* Works use the compact reading scale of the approved reference report. */

@@ -443,14 +443,21 @@
           check(['title','summary','why'].every(key=>typeof entry[key]==='string' && entry[key].trim()),`${context}: не заполнено описание работы ${entry.id}.`);
           check(entry.published===undefined || typeof entry.published==='boolean',`${context}: неверная настройка публикации работы ${entry.id}.`);
           check(entry.details===undefined || typeof entry.details==='boolean',`${context}: неверная настройка подробностей ${entry.id}.`);
-          check(entry.details===false || (typeof entry.result==='string' && entry.result.trim()),`${context}: у работы ${entry.id} нет подробностей.`);
           const sections=entry.sections ?? [];
           check(Array.isArray(sections),`${context}: неверные разделы работы ${entry.id}.`);
+          check(entry.details===false || (typeof entry.result==='string' && entry.result.trim()) || (Array.isArray(sections) && sections.length>0),`${context}: у работы ${entry.id} нет подробностей.`);
           for (const section of Array.isArray(sections) ? sections : []) {
             check(object(section) && typeof section.title==='string' && section.title.trim(),`${context}: отсутствует заголовок раздела работы ${entry.id}.`);
             if (!object(section)) continue;
             check(section.collapsible===undefined || typeof section.collapsible==='boolean',`${context}: неверная настройка раскрытия раздела ${entry.id}.`);
             check(section.bullets===undefined || (Array.isArray(section.bullets) && section.bullets.every(item=>typeof item==='string' && item.trim())),`${context}: некорректный список работы ${entry.id}.`);
+            check(section.afterText===undefined || (typeof section.afterText==='string' && section.afterText.trim()),`${context}: неверный текст после списка или таблицы работы ${entry.id}.`);
+            if (section.table!==undefined) {
+              const table=section.table;
+              check(object(table) && Array.isArray(table.columns) && table.columns.length>0 && table.columns.every(cell=>typeof cell==='string' && cell.trim())
+                && Array.isArray(table.rows) && table.rows.length>0 && table.rows.every(row=>Array.isArray(row) && row.length===table.columns.length && row.every(cell=>typeof cell==='string')),
+              `${context}: некорректная таблица раздела работы ${entry.id}.`);
+            }
             check(section.code===undefined || (typeof section.code==='string' && section.code.trim()),`${context}: некорректный фрагмент кода работы ${entry.id}.`);
             check(section.fullImages===undefined || typeof section.fullImages==='boolean',`${context}: неверная настройка снимков работы ${entry.id}.`);
             const links=section?.links ?? [];
