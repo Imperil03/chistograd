@@ -414,12 +414,11 @@
     return `<div class="results-heading"><h2>Стартовая аналитика</h2>${intro}</div>${engineKpisHTML()}${mismatch}${view?.before?rankCharts():''}${competitorsHTML()}${queryTableHTML()}`;
   }
   function visibleWorks(report) {
-    if (!report?.published) return [];
-    return report.workEntries ?? report.works.filter(work=>work.status !== 'planned');
+    return report?.workEntries ?? (report?.published ? report.works.filter(work=>work.status !== 'planned') : []);
   }
   function worksHTML(report) {
-    if (!report?.published) return pendingHTML('works');
     const works=visibleWorks(report);
+    if (!report?.published && !works.length) return pendingHTML('works');
     if (!works.length) return '<div class="empty-state surface"><div class="empty-symbol">'+icon('work')+'</div><div><h2>Работы за этот месяц ещё не добавлены</h2><p>Подробности появятся после внесения подтверждённых результатов.</p><button type="button" class="button-primary" data-view="plan">Посмотреть план'+icon('arrow')+'</button></div></div>';
     const rows=works.map(work=>{
       const detailId=report.workEntries ? work.id : work.taskId;
@@ -488,10 +487,10 @@
   function renderDetail() {
     const isWorkReport=state.tab === 'works';
     const report=M.getReport(data,state.month);
-    const entries=isWorkReport && report?.published ? report.workEntries : undefined;
+    const entries=isWorkReport ? report?.workEntries : undefined;
     const entry=entries?.find(work=>work.id===state.detail)
       ?? entries?.find(work=>work.taskIds.includes(state.detail));
-    const record=entries ? undefined : taskIndex.get(state.detail);
+    const record=isWorkReport && (entries || !report?.published) ? undefined : taskIndex.get(state.detail);
     const hasDetail=(entry && entry.details!==false) || record;
     const key=hasDetail ? `${state.detail}:${state.month}:${state.tab}` : null;
     if (currentDetail === key && dialog.open && key) return;

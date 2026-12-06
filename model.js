@@ -441,6 +441,7 @@
           entryIds.add(entry.id);
           check(Array.isArray(entry.taskIds) && entry.taskIds.length>0 && new Set(entry.taskIds).size===entry.taskIds.length && entry.taskIds.every(id=>monthTasks.has(id)),`${context}: работа ${entry.id} ссылается на неизвестное выполнение плана.`);
           check(['title','summary','why'].every(key=>typeof entry[key]==='string' && entry[key].trim()),`${context}: не заполнено описание работы ${entry.id}.`);
+          check(entry.published===undefined || typeof entry.published==='boolean',`${context}: неверная настройка публикации работы ${entry.id}.`);
           check(entry.details===undefined || typeof entry.details==='boolean',`${context}: неверная настройка подробностей ${entry.id}.`);
           check(entry.details===false || (typeof entry.result==='string' && entry.result.trim()),`${context}: у работы ${entry.id} нет подробностей.`);
           const sections=entry.sections ?? [];
