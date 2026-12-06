@@ -52,6 +52,20 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{body{background:white}.report-shell{padding:0;max-width:none}.report-nav,.month-picker,.table-filters,.mobile-engine,.table-footer button{display:none!important}.surface{box-shadow:none;border:1px solid #ddd}.stage{break-inside:avoid}.stage-tasks{grid-template-columns:1fr}.report-footer{padding:24px 0}.detail-dialog[open]{position:static;width:100%;height:auto;box-shadow:none}.drawer-body{overflow:visible}.detail-dialog::backdrop{display:none}.icon-button,.task-affordance{display:none}.stage.selected .stage-card{outline:none}.table-scroll{overflow:visible}.positions-table{min-width:0}}
 
+.detail-code {
+  margin:14px 0 0;
+  padding:14px 16px;
+  border:1px solid #d8ddeb;
+  border-radius:8px;
+  background:var(--page);
+  color:var(--ink);
+  font:14px/1.6 ui-monospace,Consolas,"Liberation Mono",monospace;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  tab-size:2;
+}
+.detail-code code {font:inherit}
+
 .evidence-gallery {
   display:grid;
   gap:18px;

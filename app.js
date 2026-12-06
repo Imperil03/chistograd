@@ -478,7 +478,8 @@
     let content=`<section class="actual-result"><h3>${heading}</h3>${reportOnly ? '' : `<p>${statusHTML(work.status)} · ${M.monthLabel(work.reportMonth)}</p>${workCountText(work)?`<p>${esc(workCountText(work))}</p>`:''}`}${result}${!reportOnly && work.reason ? `<p>${esc(work.reason)}</p>` : ''}${!reportOnly && work.scheduledMonth ? `<p>Следующий срок: ${M.monthLabel(work.scheduledMonth)}.</p>` : ''}`;
     for (const item of work.sections || []) {
       const bullets=item.bullets?.length ? `<ul>${item.bullets.map(text=>`<li>${esc(text)}</li>`).join('')}</ul>` : '';
-      const body=paragraphsHTML(item.text)+bullets+resourcesHTML(item.links || [],reportOnly,item.fullImages===true);
+      const code=typeof item.code==='string' && item.code.trim() ? `<pre class="detail-code"><code>${esc(item.code)}</code></pre>` : '';
+      const body=paragraphsHTML(item.text)+bullets+code+resourcesHTML(item.links || [],reportOnly,item.fullImages===true);
       content+=item.collapsible ? `<details class="evidence-block detail-section"><summary>${esc(item.title)}</summary><div class="evidence-content">${body}</div></details>` : section(item.title,body,true);
     }
     content+=(work.evidence || []).map(item=>evidenceHTML(item,reportOnly)).join('');
