@@ -408,6 +408,29 @@
       <ol>${bars}</ol>
     </figure>`;
   }
+  function trafficAdjustmentHTML({title,text,weeks}) {
+    const peak=Math.max(1,...weeks.map(week=>week.visits+week.omitted));
+    const bars=weeks.map(week=>{
+      const range=periodLabel(week);
+      const total=week.visits+week.omitted;
+      const description=`${range}. Всего ${visitsLabel(total)}, из них исключено ${week.omitted}.`;
+      return `<li aria-label="${esc(description)}">
+        <span>${esc(range)}</span>
+        <div class="traffic-split" aria-hidden="true">
+          <span style="width:${week.visits/peak*100}%">${number(week.visits)}</span>
+          ${week.omitted?`<span class="traffic-omitted" style="width:${week.omitted/peak*100}%">${number(week.omitted)}</span>`:''}
+        </div>
+      </li>`;
+    }).join('');
+    return `<section class="traffic-adjustment" aria-labelledby="adjustment-heading">
+      <div><h4 id="adjustment-heading">${esc(title)}</h4>${paragraphsHTML(text)}</div>
+      <figure>
+        <figcaption>Визиты из поиска по неделям</figcaption>
+        <div class="traffic-split-key"><span>Остальные визиты</span><span>Исключённые визиты</span></div>
+        <ol>${bars}</ol>
+      </figure>
+    </section>`;
+  }
   function weeklyTrafficHTML() {
     const traffic=weeklyView;
     if (!traffic) return '';
@@ -431,6 +454,7 @@
         <div class="weekly-chart">${weeklyPlot(points,1100)}${weeklyPlot(points,340)}</div>
         ${cumulative?'':`<div class="weekly-readout"><p id="weekly-traffic-detail" role="status" aria-live="polite">${esc(trafficWeekLabel(points[selectedTrafficWeek]))}</p><select id="weekly-traffic-select" aria-label="Неделя на графике трафика">${points.map((week,index)=>`<option value="${index}"${index===selectedTrafficWeek?' selected':''}>${esc(periodLabel(week))}</option>`).join('')}</select></div>`}
       </figure>`}
+      ${traffic.adjustment ? trafficAdjustmentHTML(traffic.adjustment) : ''}
     </section>`;
   }
   function selectTrafficWeek(index) {

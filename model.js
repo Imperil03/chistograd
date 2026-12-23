@@ -64,6 +64,23 @@
     return Number.isFinite(time) && new Date(time).toISOString().slice(0,10)===value ? time/oneDay : NaN;
   }
   const visitCount = value => Number.isSafeInteger(value) && value>=0;
+  function adjustedPeriod(period,excluded) {
+    const omitted=excluded.filter(day=>day.date>=period.start && day.date<=period.end)
+      .reduce((sum,day)=>sum+day.visits,0);
+    return {...period,visits:period.visits-omitted,omitted};
+  }
+  function validTrafficAdjustment(traffic) {
+    const {title,text,weeks,excluded}=traffic.adjustment || {};
+    const {earlierMonths,before}=traffic.daily || {};
+    if (![title,text].every(s=>typeof s==='string' && s.trim()) || !earlierMonths?.length || !before?.length
+      || !Array.isArray(weeks) || !weeks.length || !Array.isArray(excluded) || !excluded.length) return false;
+    if (!weeks.every((week,i)=>object(week) && visitCount(week.visits) && calendarDay(week.end)-calendarDay(week.start)===6
+      && (!i || calendarDay(week.start)===calendarDay(weeks[i-1].end)+1))) return false;
+    if (!excluded.every((day,i)=>object(day) && Number.isFinite(calendarDay(day.date)) && visitCount(day.visits)
+      && day.date>=weeks[0].start && day.date<=weeks.at(-1).end && day.date<before[0].date
+      && (!i || day.date>excluded[i-1].date))) return false;
+    return [...weeks,...earlierMonths].every(period=>adjustedPeriod(period,excluded).visits>=0);
+  }
   function validDailyTraffic(traffic,month) {
     const {before,after,earlierMonths=[]}=traffic.daily || {};
     const fullSeries=(days,period)=>Array.isArray(days) && days.length>0 && days.every((day,i)=>
@@ -81,7 +98,9 @@
 
   function dailyTrafficView(traffic) {
     if (!traffic?.daily) return null;
-    const {before,after,earlierMonths}=traffic.daily;
+    const {before,after,earlierMonths=[]}=traffic.daily;
+    const adjustment=traffic.adjustment;
+    const adjusted=period=>adjustment ? adjustedPeriod(period,adjustment.excluded) : period;
     const period=days=>({start:days[0].date,end:days.at(-1).date,visits:days.reduce((sum,row)=>sum+row.visits,0)});
     const prior=period(before), current=period(after);
     const difference=current.visits-prior.visits;
@@ -92,7 +111,8 @@
       return {start:current.start,end:day.date,visits,priorVisits,priorStart:prior.start,priorEnd:before[index].date,estimate:null};
     });
     return {before:prior, period:current, visits:current.visits, sourceLabel:traffic.sourceLabel, difference,
-      months:earlierMonths?.length ? [...earlierMonths,prior,current] : null,
+      months:earlierMonths.length ? [...earlierMonths.map(adjusted),prior,current] : null,
+      adjustment:adjustment ? {title:adjustment.title,text:adjustment.text,weeks:adjustment.weeks.map(adjusted)} : null,
       percent:prior.visits ? difference/prior.visits*100 : null, points, cumulative:true, forecast:[], monthEstimate:null};
   }
   function validateWeeklyTraffic(weekly, month) {
@@ -371,6 +391,7 @@
         if (t.hidden!==undefined) check(typeof t.hidden==='boolean',`${context}: неверная настройка отображения трафика.`);
         if (t.weekly!==undefined) for (const error of validateWeeklyTraffic(t.weekly,report.month)) check(false,`${context}: ${error}.`);
         if (t.daily!==undefined) check(!t.weekly && validDailyTraffic(t,report.month),`${context}: для дневного трафика нужны одинаковые дни двух месяцев и верная сумма визитов.`);
+        if (t.adjustment!==undefined) check(validDailyTraffic(t,report.month) && validTrafficAdjustment(t),`${context}: проверьте даты и число исключённых визитов.`);
         check(Number.isInteger(t.visits) && t.visits >= 0,`${context}: визиты должны быть целым неотрицательным числом.`);
         check(typeof t.complete === 'boolean' && !!t.sourceKey && !!t.filterKey,`${context}: не заданы параметры трафика.`);
       }
