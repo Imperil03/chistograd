@@ -244,6 +244,8 @@
 .weekly-axis{font-size:12px;fill:var(--muted);stroke:none}
 .weekly-area{fill:var(--positive);fill-opacity:.08;stroke:none}
 .weekly-line{fill:none;stroke:var(--positive);stroke-width:2;vector-effect:non-scaling-stroke}
+.weekly-line.traffic-prior-line{stroke:#78859a;stroke-dasharray:6 4}
+.weekly-legend .traffic-prior-key i{border-color:#78859a;border-top-style:dashed}
 .weekly-forecast-line{stroke:var(--accent);stroke-dasharray:6 4}
 .weekly-point{color:var(--positive);cursor:pointer}
 .weekly-projection{color:var(--accent)}
@@ -263,6 +265,16 @@
   font-size:13px;
 }
 .performance-updated .engine-kpi-grid{gap:18px;margin-bottom:20px}
+.rank-comparison{margin-top:32px}
+.comparison-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.comparison-header h3{font-size:23px;font-weight:700;line-height:1.35}
+.comparison-options{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface);padding:4px;border-radius:12px}
+.comparison-options button{padding:10px 15px;background:transparent;border:0;border-radius:9px;color:var(--muted);font-size:14px;line-height:1.4;font-weight:600}
+.comparison-options button:hover{background:var(--page)}
+.comparison-options button[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+.comparison-note{margin:12px 0 20px;color:var(--muted);font-size:14px;line-height:1.65;max-width:105ch}
+.rank-comparison .performance-queries .table-filters{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr)}
+.rank-comparison .performance-queries .filter-field.search{grid-column:auto}
 .performance-updated .engine-kpi-card{padding:23px 26px}
 .performance-updated .engine-kpi-card .searcher-name{
   display:flex;
@@ -290,6 +302,13 @@
 .engine-scorecard .score-after span{color:var(--muted);font-size:12px;line-height:1.45}
 .engine-scorecard .score-difference{padding-right:0}
 @media(max-width:720px){
+  .comparison-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:2px}
+  .comparison-options button{font-size:12px;padding:8px 2px;min-height:48px;text-wrap:balance}
+  .rank-comparison .performance-queries .table-filters{grid-template-columns:minmax(0,1fr)}
+  .rank-comparison .performance-positions-table{min-width:0}
+  .rank-comparison .query-heading{width:46%}
+  .rank-comparison .performance-download{white-space:normal}
+  .rank-comparison .performance-positions-table .performance-movement .delta{font-size:11px}
   .weekly-traffic{padding:21px 18px}
   .weekly-chart .weekly-chart-desktop{display:none}
   .weekly-chart .weekly-chart-mobile{display:block}

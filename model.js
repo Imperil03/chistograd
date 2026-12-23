@@ -64,6 +64,29 @@
     return Number.isFinite(time) && new Date(time).toISOString().slice(0,10)===value ? time/oneDay : NaN;
   }
   const visitCount = value => Number.isSafeInteger(value) && value>=0;
+  function validDailyTraffic(traffic,month) {
+    const {before,after}=traffic.daily || {};
+    const fullSeries=(days,period)=>Array.isArray(days) && days.length>0 && days.every((day,i)=>
+      object(day) && visitCount(day.visits) && day.date===period+'-'+String(i+1).padStart(2,'0') && Number.isFinite(calendarDay(day.date)));
+    return fullSeries(before,previousMonth(month)) && fullSeries(after,month) && before.length===after.length
+      && after.reduce((sum,day)=>sum+day.visits,0)===traffic.visits;
+  }
+
+  function dailyTrafficView(traffic) {
+    if (!traffic?.daily) return null;
+    const {before,after}=traffic.daily;
+    const period=days=>({start:days[0].date,end:days.at(-1).date,visits:days.reduce((sum,row)=>sum+row.visits,0)});
+    const prior=period(before), current=period(after);
+    const difference=current.visits-prior.visits;
+    let visits=0, priorVisits=0;
+    const points=after.map((day,index)=>{
+      visits+=day.visits;
+      priorVisits+=before[index].visits;
+      return {start:current.start,end:day.date,visits,priorVisits,priorStart:prior.start,priorEnd:before[index].date,estimate:null};
+    });
+    return {before:prior, period:current, visits:current.visits, sourceLabel:traffic.sourceLabel, difference,
+      percent:prior.visits ? difference/prior.visits*100 : null, points, cumulative:true, forecast:[], monthEstimate:null};
+  }
   function validateWeeklyTraffic(weekly, month) {
     if (!object(weekly)) return ['не заполнены данные недельного трафика'];
     const {period,before,weeks,forecast=[]}=weekly;
@@ -165,9 +188,17 @@
       return true;
     });
   }
-  function performanceView(performance) {
+  function performanceView(performance,mode='verified') {
     const rankings=performance?.rankings, before=rankings?.before, after=rankings?.after;
     if (!before || !after || before.region!==after.region || before.device!==after.device || before.depth!==after.depth) return null;
+    if (mode==='raw' && rankings.rawBefore && rankings.rawAfter) {
+      return rankingsView({before:rankings.rawBefore,after:rankings.rawAfter});
+    }
+    if (rankings.addedBefore) {
+      const baseline=mode==='added' ? rankings.addedBefore : before;
+      const ids=new Set(baseline.rows.map(row=>row.id));
+      return rankingsView({before:baseline,after:{...after,rows:after.rows.filter(row=>ids.has(row.id))}});
+    }
     if (!rankings.includeNewQueries) return rankingsView(rankings);
     const previousIds=new Set(before.rows.map(row=>row.id));
     const added=after.rows.filter(row=>!previousIds.has(row.id)).map(row=>({...row,yandex:null,google:null}));
@@ -331,6 +362,7 @@
         const t = report.traffic;
         if (t.hidden!==undefined) check(typeof t.hidden==='boolean',`${context}: неверная настройка отображения трафика.`);
         if (t.weekly!==undefined) for (const error of validateWeeklyTraffic(t.weekly,report.month)) check(false,`${context}: ${error}.`);
+        if (t.daily!==undefined) check(!t.weekly && validDailyTraffic(t,report.month),`${context}: для дневного трафика нужны одинаковые дни двух месяцев и верная сумма визитов.`);
         check(Number.isInteger(t.visits) && t.visits >= 0,`${context}: визиты должны быть целым неотрицательным числом.`);
         check(typeof t.complete === 'boolean' && !!t.sourceKey && !!t.filterKey,`${context}: не заданы параметры трафика.`);
       }
@@ -374,6 +406,8 @@
         check(performance && typeof performance==='object' && !Array.isArray(performance),`${context}: performance должен быть объектом.`);
         check(!!rankings?.before && !!rankings?.after,`${context}: для результатов нужны исходный и текущий замеры.`);
         if (performance.intro!==undefined) check(typeof performance.intro==='string',`${context}: вступление результатов должно быть текстом.`);
+        if (performance.notes!==undefined) check(object(performance.notes) && ['verified','raw','added'].every(key=>
+          typeof performance.notes[key]==='string' && performance.notes[key].trim()),`${context}: не заполнены пояснения к замерам.`);
         if (performance.positionsExport!==undefined) {
           const resource=performance.positionsExport;
           check(resource && typeof resource==='object' && !Array.isArray(resource) && typeof resource.label==='string' && !!resource.label.trim(),`${context}: не заполнена ссылка на выгрузку позиций.`);
@@ -384,7 +418,8 @@
           const period=performance.searchConsole.after;
           check(typeof period?.start==='string' && typeof period?.end==='string' && period.start.slice(0,7)===report.month && period.end.slice(0,7)===report.month,`${context}: текущие даты Search Console должны относиться к месяцу отчёта.`);
         }
-        const performanceSnapshots=[rankings?.before,rankings?.after,...(Array.isArray(rankings?.history)?rankings.history:[])].filter(Boolean);
+        const performanceSnapshots=[rankings?.before,rankings?.after,rankings?.rawBefore,rankings?.rawAfter,rankings?.addedBefore,
+          ...(Array.isArray(rankings?.history)?rankings.history:[])].filter(Boolean);
         if (rankings?.history!==undefined) check(Array.isArray(rankings.history),`${context}: история результатов должна быть массивом.`);
         for (const snapshot of performanceSnapshots) {
           check(/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date||'') && !!snapshot.region && !!snapshot.device,`${context}: не заданы параметры замера результатов.`);
@@ -404,6 +439,17 @@
           const latestIds=new Set((after.rows||[]).map(row=>row.id));
           const namesMatch=(after.rows||[]).every(row=>(rankings.includeNewQueries && !byId.has(row.id)) || byId.get(row.id)===row.query);
           check(namesMatch && (rankings.includeNewQueries ? [...byId.keys()].every(id=>latestIds.has(id)) : byId.size===latestIds.size),`${context}: набор запросов результатов изменился.`);
+          const {rawBefore,rawAfter,addedBefore}=rankings;
+          if (rawBefore || rawAfter || addedBefore || performance.notes) {
+            const sameSet=(snapshot,expected)=>Array.isArray(snapshot?.rows) && snapshot.rows.length===expected.size
+              && snapshot.rows.every(row=>expected.get(row.id)===row.query)
+              && ['region','device','depth'].every(key=>snapshot[key]===after[key]);
+            const added=new Map(after.rows.filter(row=>!byId.has(row.id)).map(row=>[row.id,row.query]));
+            check(sameSet(rawBefore,byId) && sameSet(rawAfter,byId) && rawBefore.date===before.date && rawAfter.date===after.date,
+              `${context}: исходные замеры должны охватывать те же запросы и даты.`);
+            check(sameSet(addedBefore,added) && addedBefore.date>before.date && addedBefore.date<after.date,
+              `${context}: первый срез новых запросов не совпадает с расширением списка.`);
+          }
         }
         if (performance.cohorts!==undefined) check(Array.isArray(performance.cohorts),`${context}: выборки результатов должны быть массивом.`);
         const knownIds=new Set((rankings?.after?.rows||[]).map(row=>row.id)),cohortIds=new Set();
@@ -469,6 +515,6 @@
     for (const month of monthRange(project.periodStart,project.periodEnd)) check(months.has(month),`Отсутствует файл месяца ${month}.`);
     return errors;
   }
-  return {MONTHS,STATUS,monthLabel,previousMonth,monthRange,safeHref,defaultMonth,getReport,trafficComparison,trafficHistory,weeklyTrafficView,
+  return {MONTHS,STATUS,monthLabel,previousMonth,monthRange,safeHref,defaultMonth,getReport,trafficComparison,trafficHistory,weeklyTrafficView,dailyTrafficView,
     rankChange,rankingsView,rankingSites,filterRows,performanceView,filterPerformanceRows,performanceTopShare,validateSearchConsole,searchConsoleView,taskProgress,stageStatus,incomingTasks,tableTaskId,planTaskEntries,validateData};
 });
