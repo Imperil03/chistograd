@@ -414,11 +414,14 @@
       const range=periodLabel(week);
       const total=week.visits+week.omitted;
       const description=`${range}. Всего ${visitsLabel(total)}, из них исключено ${week.omitted}.`;
+      const outside=week.omitted>0 && week.omitted/peak<0.12 && total/peak<0.8;
+      const omittedLabel=number(week.omitted);
       return `<li aria-label="${esc(description)}">
         <span>${esc(range)}</span>
         <div class="traffic-split" aria-hidden="true">
           <span style="width:${week.visits/peak*100}%">${number(week.visits)}</span>
-          ${week.omitted?`<span class="traffic-omitted" style="width:${week.omitted/peak*100}%">${number(week.omitted)}</span>`:''}
+          ${week.omitted?`<span class="traffic-omitted" style="width:${week.omitted/peak*100}%">${outside?'':omittedLabel}</span>`:''}
+          ${outside?`<b class="traffic-end-value">${omittedLabel}</b>`:''}
         </div>
       </li>`;
     }).join('');

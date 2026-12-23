@@ -294,6 +294,7 @@
 .traffic-split span{color:var(--surface);background:var(--positive);border-radius:4px 0 0 4px}
 .traffic-split span:only-child{border-radius:4px}
 .traffic-split .traffic-omitted{color:var(--ink);background:var(--omitted);border-radius:0 4px 4px 0}
+.traffic-end-value{margin-left:6px;color:var(--ink);font-weight:600}
 @media(max-width:1050px){
   .traffic-adjustment{grid-template-columns:minmax(0,1fr)}
 }
