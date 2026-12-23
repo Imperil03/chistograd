@@ -232,6 +232,45 @@
 }
 .weekly-month-forecast strong{font-size:29px;color:var(--accent)}
 .weekly-figure{margin:22px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.monthly-visits figcaption{font-size:14px;font-weight:600;line-height:1.5}
+.monthly-visits ol{
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  list-style:none;
+  margin:46px 0 0;
+  padding:0;
+}
+.monthly-visits li{
+  display:grid;
+  grid-template-rows:164px auto;
+  text-align:center;
+  font-size:14px;
+  line-height:1.4;
+  color:var(--muted);
+  --bar-color:#9ccdc9;
+}
+.monthly-visits li:last-child{--bar-color:var(--positive);color:var(--positive);font-weight:600}
+.monthly-visits li::before{
+  content:"";
+  grid-area:1/1;
+  align-self:end;
+  justify-self:center;
+  width:min(44%,92px);
+  height:var(--bar-size);
+  border-radius:6px 6px 0 0;
+  background:var(--bar-color);
+}
+.monthly-visits time{grid-area:2/1;padding-top:12px;border-top:1px solid var(--line)}
+.monthly-visits strong{
+  grid-area:1/1;
+  align-self:end;
+  position:relative;
+  bottom:calc(var(--bar-size) + 7px);
+  font-size:16px;
+  color:var(--ink);
+}
+.monthly-visits li:last-child strong{color:var(--positive)}
 .weekly-figure-header>strong{font-size:14px;line-height:1.5}
 .weekly-legend{display:flex;gap:16px;font-size:12px;color:var(--muted)}
 .weekly-legend span{display:flex;align-items:center;gap:6px}
@@ -305,6 +344,11 @@
 .engine-scorecard .score-after span{color:var(--muted);font-size:12px;line-height:1.45}
 .engine-scorecard .score-difference{padding-right:0}
 @media(max-width:720px){
+  .monthly-visits ol{grid-auto-flow:row;gap:16px;margin-top:20px}
+  .monthly-visits li{grid-template: auto / 6.4em minmax(0,1fr) 3.2em;align-items:center;gap:8px;font-size:13px;text-align:left}
+  .monthly-visits time{grid-area:1/1;padding:0;border:0}
+  .monthly-visits li::before{grid-area:1/2;align-self:center;justify-self:start;width:var(--bar-size);height:16px;border-radius:0 4px 4px 0}
+  .monthly-visits strong{grid-area:1/3;position:static;align-self:center;font-size:14px;text-align:right}
   .rank-comparison .performance-queries .table-filters{grid-template-columns:minmax(0,1fr)}
   .rank-comparison .performance-positions-table{min-width:0}
   .rank-comparison .query-heading{width:46%}

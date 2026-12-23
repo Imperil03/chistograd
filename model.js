@@ -65,16 +65,23 @@
   }
   const visitCount = value => Number.isSafeInteger(value) && value>=0;
   function validDailyTraffic(traffic,month) {
-    const {before,after}=traffic.daily || {};
+    const {before,after,earlierMonths=[]}=traffic.daily || {};
     const fullSeries=(days,period)=>Array.isArray(days) && days.length>0 && days.every((day,i)=>
       object(day) && visitCount(day.visits) && day.date===period+'-'+String(i+1).padStart(2,'0') && Number.isFinite(calendarDay(day.date)));
-    return fullSeries(before,previousMonth(month)) && fullSeries(after,month) && before.length===after.length
-      && after.reduce((sum,day)=>sum+day.visits,0)===traffic.visits;
+    if (!fullSeries(before,previousMonth(month)) || !fullSeries(after,month) || before.length!==after.length
+      || after.reduce((sum,day)=>sum+day.visits,0)!==traffic.visits || !Array.isArray(earlierMonths)) return false;
+    let expected=previousMonth(month);
+    for (const period of [...earlierMonths].reverse()) {
+      expected=previousMonth(expected);
+      if (!object(period) || !visitCount(period.visits) || period.start!==expected+'-01'
+        || period.end!==expected+after.at(-1).date.slice(7) || !Number.isFinite(calendarDay(period.end))) return false;
+    }
+    return true;
   }
 
   function dailyTrafficView(traffic) {
     if (!traffic?.daily) return null;
-    const {before,after}=traffic.daily;
+    const {before,after,earlierMonths}=traffic.daily;
     const period=days=>({start:days[0].date,end:days.at(-1).date,visits:days.reduce((sum,row)=>sum+row.visits,0)});
     const prior=period(before), current=period(after);
     const difference=current.visits-prior.visits;
@@ -85,6 +92,7 @@
       return {start:current.start,end:day.date,visits,priorVisits,priorStart:prior.start,priorEnd:before[index].date,estimate:null};
     });
     return {before:prior, period:current, visits:current.visits, sourceLabel:traffic.sourceLabel, difference,
+      months:earlierMonths?.length ? [...earlierMonths,prior,current] : null,
       percent:prior.visits ? difference/prior.visits*100 : null, points, cumulative:true, forecast:[], monthEstimate:null};
   }
   function validateWeeklyTraffic(weekly, month) {

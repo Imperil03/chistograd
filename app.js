@@ -392,6 +392,22 @@
     const title=cumulative?'Визиты из поиска с начала месяца по дням':'Визиты из поиска за каждые семь дней';
     return `<svg class="weekly-chart-${mobile?'mobile':'desktop'}" viewBox="0 0 ${width} 225" role="group" aria-label="${title}">${grid}${area}${baseline}${actual.length>1?`<polyline class="weekly-line" points="${line}"/>`:''}${estimate}${marks}${labels}</svg>`;
   }
+  function monthlyTrafficBars(months) {
+    const lastDay=Number(months.at(-1).end.slice(-2));
+    const maxVisits=Math.max(1,...months.map(month=>month.visits));
+    const showYear=months[0].start.slice(0,4)!==months.at(-1).start.slice(0,4);
+    const bars=months.map(({start,end,visits})=>{
+      const month=start.slice(0,7);
+      return `<li style="--bar-size:${visits/maxVisits*100}%" title="${esc(periodLabel({start,end}))} · ${visitsLabel(visits)}">
+        <time datetime="${month}">${M.monthLabel(month,showYear)}</time>
+        <strong>${number(visits)}</strong>
+      </li>`;
+    }).join('');
+    return `<figure class="weekly-figure monthly-visits">
+      <figcaption>Визиты с 1-го по ${lastDay}-е число каждого месяца</figcaption>
+      <ol>${bars}</ol>
+    </figure>`;
+  }
   function weeklyTrafficHTML() {
     const traffic=weeklyView;
     if (!traffic) return '';
@@ -410,7 +426,7 @@
         ${before?`<div class="weekly-total weekly-before"><span>${esc(periodLabel(before))}</span><strong>${number(before.visits)}</strong></div>${icon('arrow','weekly-arrow')}`:''}
         <div class="weekly-total"><span>${esc(periodLabel(period))}</span><strong>${number(visits)}</strong></div>${change}
       </div>${prediction}</div>
-      ${traffic.showChart===false?'':`<figure class="weekly-figure">
+      ${traffic.showChart===false?'':traffic.months ? monthlyTrafficBars(traffic.months) : `<figure class="weekly-figure">
         <figcaption class="weekly-figure-header"><strong>${chartTitle}</strong><span class="weekly-legend" aria-label="Линии графика">${legend}</span></figcaption>
         <div class="weekly-chart">${weeklyPlot(points,1100)}${weeklyPlot(points,340)}</div>
         ${cumulative?'':`<div class="weekly-readout"><p id="weekly-traffic-detail" role="status" aria-live="polite">${esc(trafficWeekLabel(points[selectedTrafficWeek]))}</p><select id="weekly-traffic-select" aria-label="Неделя на графике трафика">${points.map((week,index)=>`<option value="${index}"${index===selectedTrafficWeek?' selected':''}>${esc(periodLabel(week))}</option>`).join('')}</select></div>`}
