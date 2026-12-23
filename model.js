@@ -406,8 +406,6 @@
         check(performance && typeof performance==='object' && !Array.isArray(performance),`${context}: performance должен быть объектом.`);
         check(!!rankings?.before && !!rankings?.after,`${context}: для результатов нужны исходный и текущий замеры.`);
         if (performance.intro!==undefined) check(typeof performance.intro==='string',`${context}: вступление результатов должно быть текстом.`);
-        if (performance.notes!==undefined) check(object(performance.notes) && ['verified','raw','added'].every(key=>
-          typeof performance.notes[key]==='string' && performance.notes[key].trim()),`${context}: не заполнены пояснения к замерам.`);
         if (performance.positionsExport!==undefined) {
           const resource=performance.positionsExport;
           check(resource && typeof resource==='object' && !Array.isArray(resource) && typeof resource.label==='string' && !!resource.label.trim(),`${context}: не заполнена ссылка на выгрузку позиций.`);
@@ -440,7 +438,7 @@
           const namesMatch=(after.rows||[]).every(row=>(rankings.includeNewQueries && !byId.has(row.id)) || byId.get(row.id)===row.query);
           check(namesMatch && (rankings.includeNewQueries ? [...byId.keys()].every(id=>latestIds.has(id)) : byId.size===latestIds.size),`${context}: набор запросов результатов изменился.`);
           const {rawBefore,rawAfter,addedBefore}=rankings;
-          if (rawBefore || rawAfter || addedBefore || performance.notes) {
+          if (rawBefore || rawAfter || addedBefore) {
             const sameSet=(snapshot,expected)=>Array.isArray(snapshot?.rows) && snapshot.rows.length===expected.size
               && snapshot.rows.every(row=>expected.get(row.id)===row.query)
               && ['region','device','depth'].every(key=>snapshot[key]===after[key]);

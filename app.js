@@ -36,7 +36,7 @@
     taskIndex.set(row.id,{task:{id:row.id,title:row.title,summary:row.purpose,why:row.purpose},matrixRow:row,overview:true});
   }
   const state = {month:M.defaultMonth(data),tab:'results',detail:null,filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',competitor:''};
-  const performanceState = {filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',mode:'verified'};
+  const performanceState = {filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex'};
   let gscSelectedDay=null;
   let weeklyView=null, selectedTrafficWeek=null;
   let performanceView = null, performanceReport = null;
@@ -206,7 +206,7 @@
   function resetPerformanceFilters() {
     performanceState.filters={search:'',direction:'',trend:'all'};
     performanceState.limit=25;
-    performanceState.mode='verified';
+    performanceState.engine='yandex';
     gscSelectedDay=null;
     selectedTrafficWeek=null;
   }
@@ -333,20 +333,22 @@
   function trafficWeekLabel(week) {
     if (week.priorVisits!==undefined) {
       const prior=periodLabel({start:week.priorStart,end:week.priorEnd});
-      return `${prior} — ${visitsLabel(week.priorVisits)} · ${periodLabel(week)} — ${visitsLabel(week.visits)}`;
+      return `${prior}, ${visitsLabel(week.priorVisits)}. ${periodLabel(week)}, ${visitsLabel(week.visits)}`;
     }
     const range=periodLabel(week);
     if (week.estimate===null) return `${range} · ${visitsLabel(week.visits)}`;
     return `${range} · прогноз ${visitsLabel(week.estimate)} (${number(week.visits)} по факту)`;
   }
   function weeklyPlot(points,width) {
-    const mobile=width===340, left=mobile?32:48, right=width-17, top=22, bottom=190;
+    const mobile=width===340, left=mobile?32:48, right=width-17, top=22;
     const cumulative=points[0].priorVisits!==undefined;
+    const bottom=cumulative?181:190;
     const divisions=cumulative ? 5 : 4;
     const rawStep=Math.max(1,...points.map(week=>Math.max(week.estimate ?? week.visits,week.priorVisits ?? 0)))/divisions;
     const magnitude=10**Math.floor(Math.log10(rawStep||1));
     const step=Math.max(1, ([1,2,2.5,5,10].find(value=>value*magnitude>=rawStep) || 10)*magnitude);
-    const x=index=>left+(right-left)*index/Math.max(1,points.length-1);
+    const spacing=(right-left)/Math.max(1,points.length-1);
+    const x=index=>left+spacing*index;
     const y=visits=>bottom-visits/(step*divisions)*(bottom-top);
     const at=(week,index)=>`${x(index)},${y(week.estimate ?? week.visits)}`;
     const final=points.at(-1), predicted=final.estimate!==null, last=points.length-1;
@@ -363,9 +365,30 @@
     const marks=points.map((week,index)=>{
       const projection=week.estimate!==null, active=index===selectedTrafficWeek;
       const markY=y(week.estimate ?? week.visits), anchor=index===0?'start':index===last?'end':'middle';
-      return `<g class="weekly-point${projection?' weekly-projection':''}${active?' is-active':''}" role="button" data-traffic-week="${index}" tabindex="${active?0:-1}" aria-pressed="${active}" aria-label="${esc(trafficWeekLabel(week))}"><circle class="weekly-hit" cx="${x(index)}" cy="${markY}" r="13"/><circle class="weekly-dot" cx="${x(index)}" cy="${markY}" r="3.4"/><text aria-hidden="true" class="weekly-point-value" x="${x(index)}" y="${markY-10}" text-anchor="${anchor}">${number(week.estimate ?? week.visits)}</text></g>`;
+      const priorY=cumulative ? y(week.priorVisits) : null;
+      const primaryAbove=!cumulative || week.visits>=week.priorVisits;
+      const hitStart=Math.max(left-5,x(index)-spacing/2);
+      const hitEnd=Math.min(right+14,x(index)+spacing/2);
+      const hit=cumulative
+        ? `<rect class="day-hit" x="${hitStart}" y="${top}" width="${hitEnd-hitStart}" height="${bottom-top}"/>`
+        : `<circle class="weekly-hit" cx="${x(index)}" cy="${markY}" r="13"/>`;
+      const priorMark=cumulative ? `<circle class="weekly-dot prior-dot" cx="${x(index)}" cy="${priorY}" r="3.4"/>
+        <text aria-hidden="true" class="weekly-point-value prior-value" x="${x(index)}" y="${priorY+(primaryAbove?15:-10)}" text-anchor="${anchor}">${number(week.priorVisits)}</text>` : '';
+      return `<g class="weekly-point${projection?' weekly-projection':''}${active?' is-active':''}" role="button" data-traffic-week="${index}" tabindex="${active?0:-1}" aria-pressed="${active}" aria-label="${esc(trafficWeekLabel(week))}">
+        ${hit}${priorMark}<circle class="weekly-dot" cx="${x(index)}" cy="${markY}" r="3.4"/>
+        <text aria-hidden="true" class="weekly-point-value" x="${x(index)}" y="${markY+(primaryAbove?-10:15)}" text-anchor="${anchor}">${number(week.estimate ?? week.visits)}</text>
+      </g>`;
     }).join('');
-    const labels=points.map((week,index)=>labelIndexes.has(index)?`<text class="weekly-axis" x="${x(index)}" y="214" text-anchor="${index===0?'start':index===last?'end':'middle'}">${cumulative ? index+1 : dateLabel(week.start)}</text>`:'').join('');
+    const labels=points.map((week,index)=>{
+      const regular=labelIndexes.has(index);
+      if (!cumulative && !regular) return '';
+      const anchor=index===0?'start':index===last?'end':'middle';
+      const label=cumulative ? (index+1)+'-е' : dateLabel(week.start);
+      const selected=cumulative && index===selectedTrafficWeek;
+      const visible=selected || (regular && (!cumulative || Math.abs(index-selectedTrafficWeek)*spacing>=46));
+      const tick=cumulative ? `data-day-index="${index}" data-regular="${regular}" data-spacing="${spacing}"` : '';
+      return `<text class="weekly-axis${selected?' is-selected-day':''}" ${tick} visibility="${visible?'visible':'hidden'}" x="${x(index)}" y="214" text-anchor="${anchor}">${label}</text>`;
+    }).join('');
     const title=cumulative?'Визиты из поиска с начала месяца по дням':'Визиты из поиска за каждые семь дней';
     return `<svg class="weekly-chart-${mobile?'mobile':'desktop'}" viewBox="0 0 ${width} 225" role="group" aria-label="${title}">${grid}${area}${baseline}${actual.length>1?`<polyline class="weekly-line" points="${line}"/>`:''}${estimate}${marks}${labels}</svg>`;
   }
@@ -390,15 +413,24 @@
       ${traffic.showChart===false?'':`<figure class="weekly-figure">
         <figcaption class="weekly-figure-header"><strong>${chartTitle}</strong><span class="weekly-legend" aria-label="Линии графика">${legend}</span></figcaption>
         <div class="weekly-chart">${weeklyPlot(points,1100)}${weeklyPlot(points,340)}</div>
-        <div class="weekly-readout"><p id="weekly-traffic-detail" role="status" aria-live="polite">${esc(trafficWeekLabel(points[selectedTrafficWeek]))}</p><select id="weekly-traffic-select" aria-label="${cumulative?'День месяца':'Неделя на графике трафика'}">${points.map((week,index)=>`<option value="${index}"${index===selectedTrafficWeek?' selected':''}>${cumulative ? 'По '+(index+1)+'-е число' : esc(periodLabel(week))}</option>`).join('')}</select></div>
+        ${cumulative?'':`<div class="weekly-readout"><p id="weekly-traffic-detail" role="status" aria-live="polite">${esc(trafficWeekLabel(points[selectedTrafficWeek]))}</p><select id="weekly-traffic-select" aria-label="Неделя на графике трафика">${points.map((week,index)=>`<option value="${index}"${index===selectedTrafficWeek?' selected':''}>${esc(periodLabel(week))}</option>`).join('')}</select></div>`}
       </figure>`}
     </section>`;
   }
   function selectTrafficWeek(index) {
     if (!Number.isInteger(index) || !weeklyView?.points[index] || selectedTrafficWeek===index) return;
     selectedTrafficWeek=index;
-    $('weekly-traffic-detail').textContent=trafficWeekLabel(weeklyView.points[index]);
-    $('weekly-traffic-select').value=String(index);
+    if (!weeklyView.cumulative) {
+      $('weekly-traffic-detail').textContent=trafficWeekLabel(weeklyView.points[index]);
+      $('weekly-traffic-select').value=String(index);
+    } else {
+      document.querySelectorAll('[data-day-index]').forEach(label=>{
+        const offset=Math.abs(Number(label.dataset.dayIndex)-index);
+        const show=offset===0 || (label.dataset.regular==='true' && offset*Number(label.dataset.spacing)>=46);
+        label.setAttribute('visibility',show?'visible':'hidden');
+        label.classList.toggle('is-selected-day',offset===0);
+      });
+    }
     document.querySelectorAll('[data-traffic-week]').forEach(node=>{
       const active=Number(node.dataset.trafficWeek)===index;
       node.setAttribute('aria-pressed',String(active));
@@ -413,42 +445,20 @@
     return true;
   }
   function showPlotPoint(event) {return showTrafficWeek(event) || showGscDay(event);}
-  function comparisonHTML() {
-    const {rankings,notes}=performanceReport;
-    const choices=[['verified','С проверкой XMLStock'],['raw','Только Топвизор'],['added','Новые запросы · '+rankings.addedBefore.rows.length]];
-    const buttons=choices.map(([mode,label])=>`<button type="button" data-rank-mode="${mode}" aria-pressed="${performanceState.mode===mode}">${esc(label)}</button>`).join('');
-    return `<section class="rank-comparison" aria-labelledby="rank-comparison-title">
-      <div class="comparison-header"><h3 id="rank-comparison-title">Позиции в поиске</h3>
-        <div class="comparison-options" role="group" aria-label="Вариант сравнения позиций">${buttons}</div>
-      </div>
-      <p class="comparison-note"><strong>${esc(rankings.after.region)}, ${esc(rankings.after.device.toLowerCase())}.</strong> ${esc(notes[performanceState.mode])}</p>
-      ${performanceKpisHTML(true)}${performanceTableHTML()}
-    </section>`;
-  }
-  function selectComparison(button) {
-    const mode=button.dataset.rankMode;
-    if (performanceState.mode===mode) return;
-    performanceState.mode=mode;
-    performanceState.filters={search:'',direction:'',trend:'all'};
-    performanceState.limit=25;
-    performanceState.engine='yandex';
-    performanceView=M.performanceView(performanceReport,mode);
-    const container=$('performance-comparison');
-    container.innerHTML=comparisonHTML();
-    renderPerformanceRows();
-    container.querySelector(`[data-rank-mode="${mode}"]`).focus({preventScroll:true});
-  }
   function monthlyResultsHTML(report) {
     performanceReport=report?.published ? report.performance||null : null;
-    performanceView=M.performanceView(performanceReport,performanceState.mode);
+    performanceView=M.performanceView(performanceReport);
     const showTraffic=report?.published && report.traffic?.hidden!==true;
     weeklyView=showTraffic ? M.dailyTrafficView(report.traffic) || M.weeklyTrafficView(report.traffic) : null;
     if (!performanceView) return pendingHTML('results');
     const intro=performanceReport.intro?paragraphsHTML(performanceReport.intro).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>'):'';
     const updated=report.month>='2026-11', traffic=showTraffic?(weeklyView?weeklyTrafficHTML():trafficHTML()):'';
     let body;
-    if (performanceReport.notes) {
-      body=`${traffic}<div id="performance-comparison">${comparisonHTML()}</div>`;
+    if (performanceReport.rankings.addedBefore) {
+      body=`${traffic}<section class="rank-comparison" aria-labelledby="rank-comparison-title">
+        <h3 id="rank-comparison-title">Позиции в поиске</h3>
+        ${performanceKpisHTML(true)}${searchConsoleHTML()}${performanceTableHTML()}
+      </section>`;
     } else {
       const metrics=updated ? traffic+performanceKpisHTML(true) : performanceKpisHTML()+performanceChartsHTML()+traffic;
       body=metrics+searchConsoleHTML()+performanceTableHTML();
@@ -629,8 +639,6 @@
       return;
     }
     if (showPlotPoint(event)) return;
-    const comparison=event.target.closest('button[data-rank-mode]');
-    if(comparison){selectComparison(comparison);return;}
     const taskButton=event.target.closest('[data-task]');
     if(taskButton){lastOpener=taskButton;navigate({detail:taskButton.dataset.task});return;}
     const tabButton=event.target.closest('[data-view]');
